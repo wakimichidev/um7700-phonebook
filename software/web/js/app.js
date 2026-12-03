@@ -25,9 +25,11 @@ function refreshButtons() {
   $("save-csv").disabled = b || !state.entries.length;
   $("save-raw").disabled = b || !state.rawLines;
   $("add").disabled = b;
+  $("clear-all").disabled = b || !state.entries.length;
   $("settings-state").textContent = state.settings
-    ? "書き込みに使う設定の区画: 読み出し済み（同じ機種の電話機から取ったもの）"
-    : "書き込むには、先にその電話機から読み出すか、バックアップを開く（設定の区画が要るため）";
+    ? "書き込みの準備ができています（書き込みに必要な設定の区画は、読み出したデータから使います）。"
+    : "書き込む前に、その電話機から読み出すか、保存しておいたバックアップを開いてください。書き込みには、電話機の設定の区画が必要です。";
+  $("settings-state").className = state.settings ? "notice ready" : "notice todo";
 }
 
 // --- table ------------------------------------------------------------------------------
@@ -100,6 +102,15 @@ $("add").onclick = () => {
   if (no >= B.MAX_ENTRIES) { status("300 件が埋まっている", "ng"); return; }
   state.entries.push({ memoryNo: no, name: "", reading: "", group: "0", numbers: [] });
   render();
+};
+
+$("clear-all").onclick = () => {
+  const n = state.entries.length;
+  if (!n) return;
+  if (!confirm(`表の ${n} 件をすべて削除します。\n電話機の電話帳は、書き込むまで変わりません。よろしいですか？`)) return;
+  state.entries = [];
+  render();
+  status(`表の ${n} 件を削除した`, "ok");
 };
 
 // --- connect / read / write ---------------------------------------------------------------

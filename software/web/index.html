@@ -9,7 +9,12 @@
 <body>
 <header>
   <h1>UM7700 電話帳</h1>
-  <p class="note">OKI の構内 PHS 子機 UM7700 の電話帳を、USB シリアル変換器で読み書きする非公式のツール。電話帳はこのパソコンの中だけで扱い、どこにも送らない。ページを閉じると、表の中身は消える。</p>
+  <p class="lead">OKI の構内 PHS 子機 UM7700 の電話帳を、汎用の USB シリアル変換器で読み書きするための非公式のツールです。</p>
+  <ul class="note">
+    <li>電話帳はこのパソコンのブラウザの中だけで扱い、どこにも送信しません。</li>
+    <li>ページを閉じると表の中身は消えます。残したいときは、CSV かバックアップを保存してください。</li>
+    <li class="warn"><strong>書き込むと、電話機の電話帳はまるごと置き換わります。</strong></li>
+  </ul>
 </header>
 
 <main>
@@ -29,13 +34,14 @@
       <label class="file">CSV を開く<input id="open-csv" type="file" accept=".csv,text/csv"></label>
       <label class="file">バックアップを開く<input id="open-raw" type="file" accept=".txt"></label>
     </div>
-    <p id="settings-state" class="muted"></p>
+    <p id="settings-state" class="notice"></p>
   </section>
 
   <section class="panel">
     <div class="row">
       <strong id="count">0 件</strong>
       <button id="add">件を足す</button>
+      <button id="clear-all" disabled>すべて削除</button>
       <span id="errors" class="ng"></span>
     </div>
     <div class="table-wrap">
