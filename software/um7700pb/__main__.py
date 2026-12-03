@@ -75,7 +75,12 @@ def _do_write(a: argparse.Namespace, data: list) -> int:
 
 def cmd_write(a: argparse.Namespace) -> int:
     entries = phonebook.read_csv(Path(a.csv))
-    settings = {(d.kind, d.number): d.payload for d in phonebook.read_raw(Path(a.settings))}
+    if a.settings:
+        settings = {(d.kind, d.number): d.payload for d in phonebook.read_raw(Path(a.settings))}
+        print(f"settings (DT04) copied from {a.settings}")
+    else:
+        settings = None
+        print("settings (DT04): defaults (no --settings given)")
     data = phonebook.encode(entries, settings)
     print(f"{len(entries)} entries from {a.csv}")
     return _do_write(a, data)
@@ -110,8 +115,9 @@ def main(argv: list[str] | None = None) -> int:
     w = sub.add_parser("write", help="write a CSV to the handset (overwrites its phonebook)")
     w.add_argument("--port")
     w.add_argument("--csv", required=True)
-    w.add_argument("--settings", required=True,
-                   help="a raw file from 'read' of the same model; its DT04 blocks are reused")
+    w.add_argument("--settings",
+                   help="a raw file from 'read'; its DT04 blocks are reused "
+                        "(default: built-in values, see spec/protocol.md)")
     w.add_argument("--yes", action="store_true")
     w.add_argument("--dry-run", metavar="RAW_OUT", help="only build the lines and save them")
     w.set_defaults(func=cmd_write)

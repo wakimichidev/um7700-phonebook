@@ -109,8 +109,23 @@ export function validateEntry(e) {
   return errs;
 }
 
-/** Entries + settings (DT04 from a read of the same model) -> the 48 blocks to send. */
-export function encode(entries, settings) {
+/**
+ * DT04 for a write without a read of the handset. Measured: every read had 02-03 = FF x 300,
+ * and the handset stores byte 39 of 01 as 00 whatever was sent.
+ */
+export const defaultSettings = () => [
+  { kind: 4, number: 1, payload: new Uint8Array(BITMAP_BYTES + 1) },
+  { kind: 4, number: 2, payload: new Uint8Array(300).fill(0xff) },
+  { kind: 4, number: 3, payload: new Uint8Array(300).fill(0xff) },
+];
+const SETTINGS_SIZES = { 1: BITMAP_BYTES + 1, 2: 300, 3: 300 };
+
+/**
+ * Entries + settings -> the 48 blocks to send. settings are the DT04 blocks from a read of the
+ * same model (copied, except the bitmap); null or omitted uses defaultSettings().
+ */
+export function encode(entries, settings = null) {
+  settings ??= defaultSettings();
   const names = new Uint8Array(MAX_ENTRIES * ENTRY);
   for (let i = 0; i < MAX_ENTRIES; i++) names.fill(0xff, i * ENTRY + 24, i * ENTRY + 30);
   const nums = new Uint8Array(MAX_ENTRIES * NUMBER);
@@ -137,7 +152,10 @@ export function encode(entries, settings) {
   for (let i = used; i < MAX_ENTRIES; i++) { nums[i * NUMBER] = 0xff; nums[i * NUMBER + 1] = 0xff; }
 
   const s = (n) => settings.find((d) => d.kind === 4 && d.number === n);
-  if (!s(1) || !s(2) || !s(3)) throw new Error("設定の区画（DT04）がない。先に同じ機種から読み出すか、バックアップを読み込む");
+  if (!s(1) || !s(2) || !s(3)) throw new Error("設定の区画（DT04）の 01〜03 がそろっていない");
+  for (const n of [1, 2, 3]) {
+    if (s(n).payload.length !== SETTINGS_SIZES[n]) throw new Error(`設定の区画 DT04-0${n} の長さが ${s(n).payload.length} バイト（${SETTINGS_SIZES[n]} バイトのはず）`);
+  }
   const bitmap = new Uint8Array(s(1).payload);
   bitmap.fill(0, 0, BITMAP_BYTES);
   for (const no of seen) bitmap[no >> 3] |= 0x80 >> (no & 7);

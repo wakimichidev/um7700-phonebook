@@ -51,7 +51,10 @@ python3 -m venv .venv
 # 生の行のファイルから CSV を作り直す（電話機は要らない）
 .venv/bin/python -m um7700pb decode phonebook.um7700.txt --out phonebook-decoded.csv
 
-# 書き込み: CSV の電話帳を送る。設定の区画は、同じ電話機から読み出した生の行のファイルから写す
+# 書き込み: CSV の電話帳を送る（電話機の電話帳はまるごと置き換わる。先に read でバックアップを取ること）
+.venv/bin/python -m um7700pb write --port /dev/cu.usbserial-XXXX --csv phonebook.csv --yes
+
+# 設定の区画（DT04）を、読み出した生の行のファイルから写して書き込む（--settings を省くと既定の値で作る）
 .venv/bin/python -m um7700pb write --port /dev/cu.usbserial-XXXX --csv phonebook.csv \
     --settings phonebook.um7700.txt --yes
 

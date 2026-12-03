@@ -1,7 +1,9 @@
 """UM7700 phonebook: decode the DT blocks into entries and write CSV.
 
 Block layout (measured, see spec/):
-  DT04 01..03  settings (kept as raw bytes, meaning partly unknown)
+  DT04 01     used-entry bitmap (38 bytes) + 1 byte the handset sets to 00 when it receives
+  DT04 02..03  unknown; FF x 300 in every read so far
+               (a write copies DT04 from a read when there is one, else uses DEFAULT_SETTINGS)
   DT05 01..30  entries: 300 records x 32 bytes; the record index is the memory No. (000-299)
                  0-11  name  (Shift_JIS, NUL padded)
                  12-23 reading (half-width katakana, Shift_JIS, NUL padded)
@@ -177,6 +179,15 @@ def read_raw(path: Path) -> list[DataLine]:
 # --- writing ------------------------------------------------------------------------
 BITMAP_BYTES = (MAX_ENTRIES + 7) // 8  # 38
 
+# DT04 for a write without a read of the handset. Measured: every read had 02-03 = FF x 300,
+# and the handset stores byte 39 of 01 as 00 whatever was sent (both 00 and FF were accepted).
+DEFAULT_SETTINGS: dict[tuple[int, int], bytes] = {
+    (0x04, 1): b"\0" * (BITMAP_BYTES + 1),
+    (0x04, 2): b"\xff" * 300,
+    (0x04, 3): b"\xff" * 300,
+}
+_SETTINGS_SIZES = {1: BITMAP_BYTES + 1, 2: 300, 3: 300}
+
 
 def used_bitmap(memory_nos: list[int], template: bytes) -> bytes:
     """DT04 block 01: one bit per memory No. (000 = MSB of byte 0) set when the entry is used.
@@ -262,12 +273,15 @@ def read_csv(path: Path) -> list[Entry]:
     return sorted(entries, key=lambda e: e.memory_no)
 
 
-def encode(entries: list[Entry], settings: dict[tuple[int, int], bytes]) -> list[DataLine]:
+def encode(entries: list[Entry],
+           settings: dict[tuple[int, int], bytes] | None = None) -> list[DataLine]:
     """Build the DT04/05/06 blocks for a write.
 
-    settings: the DT04 blocks taken from a read of the same model (meaning partly unknown,
-    so they are copied as they are).
+    settings: the DT04 blocks taken from a read of the same model (copied as they are, except
+    the bitmap). None uses DEFAULT_SETTINGS, so a write does not need a read first.
     """
+    if settings is None:
+        settings = DEFAULT_SETTINGS
     # An unused record as a freshly reset handset sends it: no text, no numbers (FFFF x 3).
     empty = b"\0" * 24 + b"\xff" * 6 + b"\0\0"
     names = bytearray(empty * MAX_ENTRIES)
@@ -290,6 +304,9 @@ def encode(entries: list[Entry], settings: dict[tuple[int, int], bytes]) -> list
     hdr = sorted(n for k, n in settings if k == 0x04)
     if hdr != [1, 2, 3]:
         raise ProtocolError(f"settings must have DT04 blocks 1-3, got {hdr}")
+    for n, size in _SETTINGS_SIZES.items():
+        if len(settings[(0x04, n)]) != size:
+            raise ProtocolError(f"DT04 block {n} must be {size} bytes, got {len(settings[(0x04, n)])}")
     out = [DataLine(0x04, 1, used_bitmap([e.memory_no for e in entries], settings[(0x04, 1)]))]
     out += [DataLine(0x04, n, settings[(0x04, n)]) for n in (2, 3)]
     out += [DataLine(0x05, i + 1, bytes(names[i * 320:(i + 1) * 320])) for i in range(30)]

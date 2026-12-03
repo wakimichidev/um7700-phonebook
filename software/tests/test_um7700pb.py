@@ -322,3 +322,51 @@ def test_read_session_answers_nk_to_bad_checksum():
     fake.expect.insert(2, protocol.make_line(b"NK" + good[2:4])[:-2])
     res = protocol.run_read_session(fake, timeout=2)
     assert res.completed and fake.got == fake.expect
+
+
+# --- writing without a read (default DT04) -------------------------------------------
+def test_default_settings_values():
+    d = phonebook.DEFAULT_SETTINGS
+    assert d[(4, 1)] == b"\0" * 39
+    assert d[(4, 2)] == d[(4, 3)] == b"\xff" * 300
+
+
+def test_encode_without_settings_uses_defaults():
+    entries = phonebook.decode(_book_lines()).entries
+    out = phonebook.encode(entries)
+    assert out == phonebook.encode(entries, phonebook.DEFAULT_SETTINGS)
+    assert [(d.kind, d.number) for d in out[:3]] == [(4, 1), (4, 2), (4, 3)]
+    assert out[0].payload[0] == 0xA0 and out[0].payload[38] == 0x00
+    assert out[1].payload == out[2].payload == b"\xff" * 300
+    # the result reads back as the same entries
+    assert phonebook.decode(out).entries == entries
+
+
+def test_encode_with_read_settings_still_copies_them():
+    entries = phonebook.decode(_book_lines()).entries
+    s = {(4, 1): b"\0" * 38 + b"\xff", (4, 2): b"\x12" * 300, (4, 3): b"\x34" * 300}
+    out = phonebook.encode(entries, s)
+    assert out[0].payload[38] == 0xFF
+    assert out[1].payload == b"\x12" * 300 and out[2].payload == b"\x34" * 300
+
+
+@pytest.mark.parametrize("n,size", [(1, 38), (2, 299), (3, 301)])
+def test_encode_rejects_wrong_settings_size(n, size):
+    s = dict(phonebook.DEFAULT_SETTINGS)
+    s[(4, n)] = b"\xff" * size
+    with pytest.raises(protocol.ProtocolError):
+        phonebook.encode([], s)
+
+
+def test_cli_write_dry_run_without_settings(tmp_path, capsys):
+    from um7700pb.__main__ import main
+    csv_path = tmp_path / "a.csv"
+    csv_path.write_text("FLAG,メモリ No,名前,カナ,グループ No,電話番号 1,電話番号 2,電話番号 3,\r\n"
+                        "1,0,ダミー太郎,ﾀﾞﾐｰ ﾀﾛｳ,1,10001,,,\r\n", encoding="cp932")
+    out = tmp_path / "out.txt"
+    assert main(["write", "--csv", str(csv_path), "--dry-run", str(out)]) == 0
+    assert "defaults" in capsys.readouterr().out
+    lines = phonebook.read_raw(out)
+    assert len(lines) == 48
+    assert lines[0].payload == b"\x80" + b"\0" * 38
+    assert lines[1].payload == lines[2].payload == b"\xff" * 300

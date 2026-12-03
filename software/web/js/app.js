@@ -2,7 +2,7 @@
 // Nothing leaves this page: no network requests, no browser storage.
 import { readSession, writeSession } from "./protocol.js";
 import { SerialLink } from "./serial.js";
-import * as B from "./phonebook.js";
+import * as B from "./phonebook.js?v=20261203f";
 
 const $ = (id) => document.getElementById(id);
 const state = { link: null, entries: [], settings: null, rawLines: null, busy: false };
@@ -23,14 +23,14 @@ function refreshButtons() {
   $("connect").textContent = c ? "切断" : "接続";
   $("connect").disabled = b || !hasSerial;
   $("read").disabled = !c || b;
-  $("write").disabled = !c || b || !state.settings || errorCount() > 0;
+  $("write").disabled = !c || b || errorCount() > 0;
   $("save-csv").disabled = b || !state.entries.length;
   $("save-raw").disabled = b || !state.rawLines;
   $("add").disabled = b;
   $("clear-all").disabled = b || !state.entries.length;
   $("settings-state").textContent = state.settings
-    ? "書き込みの準備ができています（書き込みに必要な設定の区画は、読み出したデータから使います）。"
-    : "書き込む前に、その電話機から読み出すか、保存しておいたバックアップを開いてください。書き込みには、電話機の設定の区画が必要です。";
+    ? "書き込みの準備ができています（設定の区画は、読み出したデータから写します）。"
+    : "読み出さずに書き込むこともできます（設定の区画は既定の値で作ります）。書き込むと電話機の電話帳はまるごと置き換わるので、先にその電話機から読み出して、バックアップを保存しておくことを勧めます。";
   $("settings-state").className = state.settings ? "notice ready" : "notice todo";
 }
 

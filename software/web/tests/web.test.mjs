@@ -118,6 +118,37 @@ sys.stdout.write("".join(b.to_line().decode() for b in blocks))
   assert.equal(B.blocksToRaw(B.encode(ENTRIES, SETTINGS)), py);
 });
 
+test("encode without settings uses the default DT04", () => {
+  const blocks = B.encode(ENTRIES);
+  assert.deepEqual(blocks, B.encode(ENTRIES, null));
+  assert.deepEqual(blocks, B.encode(ENTRIES, B.defaultSettings()));
+  assert.equal(blocks[0].payload.length, 39);
+  assert.equal(blocks[0].payload[0], 0xa0);
+  assert.equal(blocks[0].payload[38], 0x00);
+  for (const k of [1, 2]) assert.ok(blocks[k].payload.length === 300 && blocks[k].payload.every((x) => x === 0xff));
+  assert.deepEqual(B.decode(blocks).entries, ENTRIES);
+});
+
+test("encode refuses DT04 blocks of the wrong size", () => {
+  const bad = B.defaultSettings();
+  bad[1] = { kind: 4, number: 2, payload: new Uint8Array(299).fill(0xff) };
+  assert.throws(() => B.encode(ENTRIES, bad));
+});
+
+test("default DT04: same bytes as the Python implementation", () => {
+  const csv = B.decodeCsvBytes(B.toCsv(ENTRIES));
+  const py = execFileSync(process.env.PYTHON ?? "python3", ["-c", `
+import sys, pathlib, tempfile
+sys.path.insert(0, ${JSON.stringify(join(here, "../.."))})
+from um7700pb import phonebook
+d = pathlib.Path(tempfile.mkdtemp())
+(d/"a.csv").write_text(sys.argv[1], encoding="utf-8")
+blocks = phonebook.encode(phonebook.read_csv(d/"a.csv"))
+sys.stdout.write("".join(b.to_line().decode() for b in blocks))
+`, csv.replace(/^﻿/, "")], { encoding: "utf-8" });
+  assert.equal(B.blocksToRaw(B.encode(ENTRIES)), py);
+});
+
 // --- sessions against fake handsets -------------------------------------------------------
 class FakeLink {
   constructor(respond) { this.queue = []; this.sent = []; this.respond = respond; }
