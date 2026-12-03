@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UM7700 電話帳</title>
-<link rel="stylesheet" href="style.css?v=20261203b">
+<link rel="stylesheet" href="style.css?v=20261203c">
 </head>
 <body>
 <header>
@@ -13,7 +13,9 @@
   <ul class="note">
     <li>電話帳はこのパソコンのブラウザの中だけで扱い、どこにも送信しません。</li>
     <li>ページを閉じると表の中身は消えます。残したいときは、CSV かバックアップを保存してください。</li>
+    <li>電話機との通信には Web Serial を使います。パソコンの Chrome・Microsoft Edge・Opera（Chromium 系のブラウザ）で開いてください。Safari・Firefox と、スマートフォンのブラウザでは通信できません（CSV の編集だけはできます）。</li>
   </ul>
+  <p id="no-serial" class="danger" role="alert" hidden><span aria-hidden="true">⚠</span> このブラウザは Web Serial に対応していないため、電話機と通信できません。パソコンの Chrome・Microsoft Edge・Opera で開き直してください。</p>
   <p class="danger" role="note"><span aria-hidden="true">⚠</span> 書き込むと、電話機の電話帳はまるごと置き換わります。書き込む前に、必ずその電話機から読み出してバックアップを保存してください。</p>
 </header>
 
@@ -40,7 +42,7 @@
   <section class="panel">
     <div class="row">
       <strong id="count">0 件</strong>
-      <button id="add">件を足す</button>
+      <button id="add">行を足す</button>
       <button id="clear-all" disabled>すべて削除</button>
       <span id="errors" class="ng"></span>
     </div>
@@ -79,6 +81,6 @@
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=20261203b"></script>
+<script type="module" src="js/app.js?v=20261203c"></script>
 </body>
 </html>

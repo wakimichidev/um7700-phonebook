@@ -6,6 +6,8 @@ import * as B from "./phonebook.js";
 
 const $ = (id) => document.getElementById(id);
 const state = { link: null, entries: [], settings: null, rawLines: null, busy: false };
+// browsers without Web Serial (Safari, Firefox, phones): the connect button stays off and a notice is shown
+const hasSerial = "serial" in navigator && window.isSecureContext;
 
 // --- log and status ---------------------------------------------------------------------
 function log(msg) {
@@ -19,7 +21,7 @@ function status(msg, cls = "") { $("status").textContent = msg; $("status").clas
 function refreshButtons() {
   const c = !!state.link, b = state.busy;
   $("connect").textContent = c ? "切断" : "変換器に接続";
-  $("connect").disabled = b;
+  $("connect").disabled = b || !hasSerial;
   $("read").disabled = !c || b;
   $("write").disabled = !c || b || !state.settings || errorCount() > 0;
   $("save-csv").disabled = b || !state.entries.length;
@@ -52,7 +54,7 @@ function render() {
   for (const e of state.entries) tbody.appendChild(rowFor(e, dup));
   $("count").textContent = `${state.entries.length} 件`;
   const n = errorCount();
-  $("errors").textContent = n ? `直す必要のある件が ${n} 件` : "";
+  $("errors").textContent = n ? `直す必要のある行が ${n} 行` : "";
   refreshButtons();
 }
 
@@ -220,6 +222,8 @@ $("open-raw").onchange = async (ev) => {
     status(`${f.name} から ${book.entries.length} 件を開いた（書き込みの設定の区画もこのファイルから使う）`, "ok");
   } catch (e) { status(`バックアップを開けなかった: ${e.message}`, "ng"); }
 };
+
+if (!hasSerial) $("no-serial").hidden = false;
 
 window.addEventListener("beforeunload", (ev) => { if (state.entries.length) ev.preventDefault(); });
 render();

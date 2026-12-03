@@ -13,7 +13,7 @@ export class SerialLink {
   }
 
   static async open({ baudRate = BAUD, ...hooks } = {}) {
-    if (!("serial" in navigator)) throw new Error("このブラウザは Web Serial に対応していない（パソコンの Chrome か Edge を使う）");
+    if (!("serial" in navigator)) throw new Error("このブラウザは Web Serial に対応していない（パソコンの Chrome・Edge・Opera を使う）");
     const port = await navigator.serial.requestPort();
     await port.open({ baudRate, dataBits: 8, parity: "none", stopBits: 1, flowControl: "none" });
     const link = new SerialLink(port, hooks);
