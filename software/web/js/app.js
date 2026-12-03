@@ -2,7 +2,7 @@
 // Nothing leaves this page: no network requests, no browser storage.
 import { readSession, writeSession } from "./protocol.js";
 import { SerialLink } from "./serial.js";
-import * as B from "./phonebook.js?v=20261203f";
+import * as B from "./phonebook.js?v=20261203g";
 
 const $ = (id) => document.getElementById(id);
 const state = { link: null, entries: [], settings: null, rawLines: null, busy: false };
@@ -28,10 +28,6 @@ function refreshButtons() {
   $("save-raw").disabled = b || !state.rawLines;
   $("add").disabled = b;
   $("clear-all").disabled = b || !state.entries.length;
-  $("settings-state").textContent = state.settings
-    ? "書き込みの準備ができています（設定の区画は、読み出したデータから写します）。"
-    : "読み出さずに書き込むこともできます（設定の区画は既定の値で作ります）。書き込むと電話機の電話帳はまるごと置き換わるので、先にその電話機から読み出して、バックアップを保存しておくことを勧めます。";
-  $("settings-state").className = state.settings ? "notice ready" : "notice todo";
 }
 
 // --- table ------------------------------------------------------------------------------
@@ -219,7 +215,7 @@ $("open-raw").onchange = async (ev) => {
     state.settings = book.settings;
     state.rawLines = text.split(/\r?\n/).filter(Boolean);
     render();
-    status(`バックアップ ${f.name} を読み込みました（${book.entries.length} 件）。書き込みにも、このファイルの設定の区画を使います`, "ok");
+    status(`バックアップ ${f.name} を読み込みました（${book.entries.length} 件）`, "ok");
   } catch (e) { status(`バックアップを開けませんでした: ${e.message}`, "ng"); }
 };
 
