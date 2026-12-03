@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UM7700 電話帳</title>
-<link rel="stylesheet" href="style.css?v=20261203c">
+<link rel="stylesheet" href="style.css?v=20261203d">
 </head>
 <body>
 <header>
@@ -28,7 +28,6 @@
     <div class="row">
       <button id="read" disabled>電話機から読み出す</button>
       <button id="write" disabled>電話機に書き込む</button>
-      <span id="status"></span>
     </div>
     <div class="row">
       <button id="save-csv" disabled title="メーカーの電話帳編集ツールと同じ形式（Shift_JIS）">CSV を保存</button>
@@ -36,13 +35,14 @@
       <label class="file">CSV を開く<input id="open-csv" type="file" accept=".csv,text/csv"></label>
       <label class="file">バックアップを開く<input id="open-raw" type="file" accept=".txt"></label>
     </div>
+    <p id="status" role="status" aria-live="polite"></p>
     <p id="settings-state" class="notice"></p>
   </section>
 
   <section class="panel">
     <div class="row">
       <strong id="count">0 件</strong>
-      <button id="add">行を足す</button>
+      <button id="add">行を追加</button>
       <button id="clear-all" disabled>すべて削除</button>
       <span id="errors" class="ng"></span>
     </div>
@@ -81,6 +81,6 @@
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=20261203c"></script>
+<script type="module" src="js/app.js?v=20261203d"></script>
 </body>
 </html>

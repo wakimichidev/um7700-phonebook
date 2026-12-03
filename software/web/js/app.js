@@ -101,7 +101,7 @@ $("add").onclick = () => {
   const used = new Set(state.entries.map((e) => e.memoryNo));
   let no = 0;
   while (used.has(no) && no < B.MAX_ENTRIES) no++;
-  if (no >= B.MAX_ENTRIES) { status("300 件が埋まっている", "ng"); return; }
+  if (no >= B.MAX_ENTRIES) { status("300 件すべて使われているため、これ以上は追加できません", "ng"); return; }
   state.entries.push({ memoryNo: no, name: "", reading: "", group: "0", numbers: [] });
   render();
 };
@@ -112,7 +112,7 @@ $("clear-all").onclick = () => {
   if (!confirm(`表の ${n} 件をすべて削除します。\n電話機の電話帳は、書き込むまで変わりません。よろしいですか？`)) return;
   state.entries = [];
   render();
-  status(`表の ${n} 件を削除した`, "ok");
+  status(`表の ${n} 件を削除しました`, "ok");
 };
 
 // --- connect / read / write ---------------------------------------------------------------
@@ -131,7 +131,7 @@ $("connect").onclick = async () => {
     $("port-state").textContent = `接続中（VID ${info.usbVendorId?.toString(16) ?? "?"}・PID ${info.usbProductId?.toString(16) ?? "?"}）`;
     log("接続した");
   } catch (e) {
-    status(`接続できなかった: ${e.message}`, "ng");
+    status(`接続できませんでした: ${e.message}`, "ng");
   }
   refreshButtons();
 };
@@ -142,7 +142,7 @@ async function busy(fn) {
 }
 
 $("read").onclick = () => busy(async () => {
-  status("電話機で「電話帳転送」の「送信」を押す（2 分待つ）");
+  status("電話機で「電話帳転送」の「送信」を選択してください（2 分間待機します）");
   state.link.clear();
   try {
     const res = await readSession(state.link, { onProgress: (n) => status(`読み出し中… ${n} / 48`) });
@@ -151,9 +151,9 @@ $("read").onclick = () => busy(async () => {
     state.settings = book.settings;
     state.rawLines = res.lines;
     render();
-    status(`${book.entries.length} 件を読み出した。バックアップを保存しておく`, "ok");
+    status(`${book.entries.length} 件を読み出しました。バックアップを保存してください。`, "ok");
   } catch (e) {
-    status(`読み出せなかった: ${e.message}`, "ng");
+    status(`読み出せませんでした: ${e.message}`, "ng");
   }
 });
 
@@ -171,13 +171,13 @@ $("confirm-write").addEventListener("close", () => {
     let blocks;
     try { blocks = B.encode(state.entries, state.settings); }
     catch (e) { status(e.message, "ng"); return; }
-    status("書き込み中…（電話機が「受信」になっていること）");
+    status("書き込み中です…（電話機を「受信」にしてください）");
     state.link.clear();
     try {
       await writeSession(state.link, blocks, { onProgress: (n) => status(`書き込み中… ${n} / 48`) });
-      status(`書き込んだ。電話機の画面に「${state.entries.length}件受信完了」と出ていることを確かめる`, "ok");
+      status(`書き込みを完了しました。電話機の画面に「${state.entries.length}件受信完了」と出ているか確認してください`, "ok");
     } catch (e) {
-      status(`書き込めなかった（中止を送ったので、電話機の電話帳は変わっていない見込み）: ${e.message}`, "ng");
+      status(`書き込めませんでした: ${e.message}`, "ng");
     }
   });
 });
@@ -193,7 +193,7 @@ const stamp = () => new Date().toISOString().replace(/[-:]/g, "").replace("T", "
 
 $("save-csv").onclick = () => {
   try { download(`um7700-phonebook-${stamp()}.csv`, B.toCsv(state.entries), "text/csv"); }
-  catch (e) { status(`CSV を保存できなかった: ${e.message}`, "ng"); }
+  catch (e) { status(`CSV を保存できませんでした: ${e.message}`, "ng"); }
 };
 $("save-raw").onclick = () => download(`um7700-backup-${stamp()}.um7700.txt`, B.rawText(state.rawLines), "text/plain");
 
@@ -204,8 +204,8 @@ $("open-csv").onchange = async (ev) => {
   try {
     state.entries = B.fromCsv(B.decodeCsvBytes(new Uint8Array(await f.arrayBuffer())));
     render();
-    status(`${f.name} から ${state.entries.length} 件を開いた`, "ok");
-  } catch (e) { status(`CSV を開けなかった: ${e.message}`, "ng"); }
+    status(`${f.name} を読み込みました（${state.entries.length} 件）`, "ok");
+  } catch (e) { status(`CSV を開けませんでした: ${e.message}`, "ng"); }
 };
 
 $("open-raw").onchange = async (ev) => {
@@ -219,8 +219,8 @@ $("open-raw").onchange = async (ev) => {
     state.settings = book.settings;
     state.rawLines = text.split(/\r?\n/).filter(Boolean);
     render();
-    status(`${f.name} から ${book.entries.length} 件を開いた（書き込みの設定の区画もこのファイルから使う）`, "ok");
-  } catch (e) { status(`バックアップを開けなかった: ${e.message}`, "ng"); }
+    status(`バックアップ ${f.name} を読み込みました（${book.entries.length} 件）。書き込みにも、このファイルの設定の区画を使います`, "ok");
+  } catch (e) { status(`バックアップを開けませんでした: ${e.message}`, "ng"); }
 };
 
 if (!hasSerial) $("no-serial").hidden = false;
