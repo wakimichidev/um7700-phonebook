@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UM7700 電話帳</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>UM7700 電話帳</h1>
+  <p class="note">OKI の構内 PHS 子機 UM7700 の電話帳を、USB シリアル変換器で読み書きする非公式のツール。電話帳はこのパソコンの中だけで扱い、どこにも送らない。ページを閉じると、表の中身は消える。</p>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="row">
+      <button id="connect">変換器に接続</button>
+      <span id="port-state" class="muted">未接続</span>
+    </div>
+    <div class="row">
+      <button id="read" disabled>電話機から読み出す</button>
+      <button id="write" disabled>電話機に書き込む</button>
+      <span id="status"></span>
+    </div>
+    <div class="row">
+      <button id="save-csv" disabled>CSV を保存</button>
+      <button id="save-oki-csv" disabled title="公式の電話帳編集ツールで開ける形式（Shift_JIS）">公式ツールの形式で保存</button>
+      <button id="save-raw" disabled>バックアップを保存</button>
+      <label class="file">CSV を開く<input id="open-csv" type="file" accept=".csv,text/csv"></label>
+      <label class="file">バックアップを開く<input id="open-raw" type="file" accept=".txt"></label>
+    </div>
+    <p id="settings-state" class="muted"></p>
+  </section>
+
+  <section class="panel">
+    <div class="row">
+      <strong id="count">0 件</strong>
+      <button id="add">件を足す</button>
+      <span id="errors" class="ng"></span>
+    </div>
+    <div class="table-wrap">
+      <table id="table">
+        <thead>
+          <tr>
+            <th>No.</th><th>名前<small>12 バイト</small></th><th>読み<small>半角カナ 12</small></th><th>G</th>
+            <th>番号 1</th><th>番号 2</th><th>番号 3</th><th></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="panel">
+    <summary>通信の記録</summary>
+    <div id="log"></div>
+  </details>
+</main>
+
+<dialog id="confirm-write">
+  <form method="dialog">
+    <h2>電話機に書き込む</h2>
+    <p>電話機の電話帳は、この表の中身（<span id="confirm-count"></span>）で<strong>すべて上書き</strong>される。</p>
+    <ol>
+      <li>書き込む電話機から、先にバックアップを保存した。</li>
+      <li>電話機で「電話帳転送」の「受信」を押した。</li>
+    </ol>
+    <label><input id="confirm-check" type="checkbox"> 上の 2 つを済ませた</label>
+    <div class="row">
+      <button value="cancel">やめる</button>
+      <button id="confirm-ok" value="ok" disabled>書き込む</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

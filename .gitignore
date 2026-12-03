@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# 電話機から読み出したデータ（電話帳は個人情報を含む。コミットしない）
+*.csv
+*.um7700.txt
+
+.DS_Store

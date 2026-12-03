@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UM7700 Web Serial 試験</title>
+<style>
+  :root { --bg:#fff; --fg:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --ok:#1a7f37; --ng:#c62828; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1c1c1e; --fg:#f2f2f7; --muted:#a1a1a6; --line:#3a3a3c; --ok:#4cc26b; --ng:#ff6b6b; } }
+  body { background:var(--bg); color:var(--fg); font:15px/1.6 -apple-system, "Hiragino Sans", sans-serif; margin:0; padding:16px; }
+  main { max-width:760px; margin:0 auto; }
+  h1 { font-size:20px; margin:0 0 8px; }
+  p.note { color:var(--muted); margin:0 0 16px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+  button, input { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--fg); }
+  button:disabled { opacity:.4; }
+  #log { border:1px solid var(--line); border-radius:6px; padding:8px; height:360px; overflow:auto; font:13px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; }
+  .ok { color:var(--ok); } .ng { color:var(--ng); }
+  #summary { font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>UM7700 Web Serial 試験</h1>
+  <p class="note">Chrome から変換器に 122500 baud でつなげるかを確かめる試験のページ。通信はこのパソコンの中だけで行い、外へは何も送らない。データの行は頭の 8 文字だけを表示する。</p>
+  <div class="row">
+    <label>baud <input id="baud" type="number" value="122500" style="width:8em"></label>
+    <button id="connect">接続</button>
+    <button id="disconnect" disabled>切断</button>
+  </div>
+  <div class="row">
+    <label><input id="answer" type="checkbox"> 受ける側を演じて返事をする（電話機を「送信」にして読み出す）</label>
+  </div>
+  <div id="summary"></div>
+  <div id="log"></div>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const logEl = $("log");
+let port = null, reader = null, keepReading = false;
+let stats = { lines: 0, dt: 0, bad: 0, done: false };
+
+function log(msg, cls) {
+  const t = new Date().toLocaleTimeString("ja-JP", { hour12: false }) + "." +
+    String(new Date().getMilliseconds()).padStart(3, "0");
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  div.textContent = `[${t}] ${msg}`;
+  logEl.appendChild(div);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function checksum(bytes) {
+  let s = 0;
+  for (const b of bytes) s = (s + b) & 0xff;
+  return s.toString(16).toUpperCase().padStart(2, "0");
+}
+const enc = new TextEncoder();
+function withChecksum(body) {
+  const b = enc.encode(body);
+  return body + checksum(b);
+}
+function verify(line) {
+  const b = enc.encode(line);
+  return checksum(b.slice(0, -2)) === line.slice(-2).toUpperCase();
+}
+
+async function send(text) {
+  const w = port.writable.getWriter();
+  try { await w.write(enc.encode(text + "\r\n")); } finally { w.releaseLock(); }
+  log(`TX ${text}`);
+}
+
+async function handleLine(line) {
+  stats.lines++;
+  const isDT = line.startsWith("DT");
+  const ok = verify(line);
+  if (isDT) { stats.dt++; if (!ok) stats.bad++; }
+  log(`RX ${isDT ? line.slice(0, 8) + "…" : line}  ${ok ? "チェックサム OK" : "チェックサム NG"}`, ok ? "ok" : "ng");
+  if (!$("answer").checked) return;
+  if (line.startsWith("ST03")) await send("ST0409");
+  else if (line.startsWith("ST01")) await send("ST0209");
+  else if (isDT) await send(withChecksum((ok ? "AK" : "NK") + line.slice(2, 4)));
+  else if (line.startsWith("SP01")) { await send("SP0104"); stats.done = true; }
+  updateSummary();
+}
+
+function updateSummary() {
+  $("summary").textContent = `受けた行 ${stats.lines}・データの行 ${stats.dt}・チェックサム NG ${stats.bad}` +
+    (stats.done ? "・転送完了（SP0104）" : "");
+}
+
+async function readLoop() {
+  const dec = new TextDecoder("latin1");
+  let buf = "";
+  while (port.readable && keepReading) {
+    reader = port.readable.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\r\n")) >= 0) {
+          const line = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          await handleLine(line);
+        }
+      }
+    } catch (e) {
+      log(`読み取りのエラー: ${e.message}`, "ng");
+    } finally {
+      reader.releaseLock();
+    }
+  }
+}
+
+$("connect").onclick = async () => {
+  if (!("serial" in navigator)) { log("このブラウザは Web Serial に対応していない（Chrome か Edge を使う）", "ng"); return; }
+  try {
+    port = await navigator.serial.requestPort();
+    const baudRate = Number($("baud").value);
+    await port.open({ baudRate, dataBits: 8, parity: "none", stopBits: 1, flowControl: "none" });
+    const info = port.getInfo();
+    log(`接続: VID ${info.usbVendorId?.toString(16)} PID ${info.usbProductId?.toString(16)}、${baudRate} baud で開いた`, "ok");
+    stats = { lines: 0, dt: 0, bad: 0, done: false }; updateSummary();
+    $("connect").disabled = true; $("disconnect").disabled = false;
+    keepReading = true;
+    readLoop();
+  } catch (e) {
+    log(`接続できなかった: ${e.message}`, "ng");
+  }
+};
+
+$("disconnect").onclick = async () => {
+  keepReading = false;
+  try { if (reader) await reader.cancel(); await port.close(); log("切断した"); }
+  catch (e) { log(`切断のエラー: ${e.message}`, "ng"); }
+  $("connect").disabled = false; $("disconnect").disabled = true;
+};
+</script>
+</body>
+</html>
