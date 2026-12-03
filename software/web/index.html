@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UM7700 電話帳</title>
-<link rel="stylesheet" href="style.css?v=20261203g">
+<link rel="stylesheet" href="style.css?v=20261203h">
 </head>
 <body>
 <header>
@@ -67,19 +67,15 @@
 <dialog id="confirm-write">
   <form method="dialog">
     <h2>電話機に書き込む</h2>
-    <p>電話機の電話帳は、この表の中身（<span id="confirm-count"></span>）で<strong>すべて上書き</strong>される。</p>
-    <ol>
-      <li>書き込む電話機から、先にバックアップを保存した。</li>
-      <li>電話機で「電話帳転送」の「受信」を押した。</li>
-    </ol>
-    <label><input id="confirm-check" type="checkbox"> 上の 2 つを済ませた</label>
+    <p>書き込みを行うと、電話帳は<strong>全て削除</strong>され、この表の <strong id="confirm-count"></strong> に上書きされます。バックアップが無い場合、元に戻せません。実行しますか？</p>
+    <p>実行するときは、先に電話機で「電話帳転送」の「受信」を選んでから、「上書き」を押してください。</p>
     <div class="row">
-      <button value="cancel">やめる</button>
-      <button id="confirm-ok" value="ok" disabled>書き込む</button>
+      <button value="cancel" autofocus>中止</button>
+      <button id="confirm-ok" value="ok">上書き</button>
     </div>
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=20261203g"></script>
+<script type="module" src="js/app.js?v=20261203h"></script>
 </body>
 </html>

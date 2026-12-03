@@ -2,7 +2,7 @@
 // Nothing leaves this page: no network requests, no browser storage.
 import { readSession, writeSession } from "./protocol.js";
 import { SerialLink } from "./serial.js";
-import * as B from "./phonebook.js?v=20261203g";
+import * as B from "./phonebook.js?v=20261203h";
 
 const $ = (id) => document.getElementById(id);
 const state = { link: null, entries: [], settings: null, rawLines: null, busy: false };
@@ -156,11 +156,9 @@ $("read").onclick = () => busy(async () => {
 $("write").onclick = () => {
   const dlg = $("confirm-write");
   $("confirm-count").textContent = `${state.entries.length} 件`;
-  $("confirm-check").checked = false;
-  $("confirm-ok").disabled = true;
+  dlg.returnValue = "";
   dlg.showModal();
 };
-$("confirm-check").onchange = () => { $("confirm-ok").disabled = !$("confirm-check").checked; };
 $("confirm-write").addEventListener("close", () => {
   if ($("confirm-write").returnValue !== "ok") return;
   busy(async () => {
