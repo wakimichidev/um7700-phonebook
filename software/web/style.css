@@ -9,7 +9,9 @@ h1 { font-size:22px; margin:16px 0 4px; }
 .note, .muted { color:var(--muted); }
 .lead { margin:4px 0; }
 ul.note { margin:4px 0 8px; padding-left:1.3em; }
-ul.note li.warn { color:var(--ng); }
+.danger { margin:8px 0 4px; padding:10px 14px; border-radius:8px; background:#fdecea; border:2px solid var(--ng); color:#a31515; font-weight:700; font-size:16px; }
+.danger span { margin-right:4px; }
+@media (prefers-color-scheme: dark) { .danger { background:#3d1616; color:#ff9a9a; } }
 .notice { margin:10px 0 2px; padding:8px 12px; border-radius:6px; border-left:4px solid var(--line); font-weight:600; }
 .notice.todo { background:#fff4e0; border-color:#e69500; color:#6b4200; }
 .notice.ready { background:#e8f5ec; border-color:var(--ok); color:var(--ok); }
