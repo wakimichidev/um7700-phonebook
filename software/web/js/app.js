@@ -20,7 +20,7 @@ function status(msg, cls = "") { $("status").textContent = msg; $("status").clas
 
 function refreshButtons() {
   const c = !!state.link, b = state.busy;
-  $("connect").textContent = c ? "切断" : "変換器に接続";
+  $("connect").textContent = c ? "切断" : "接続";
   $("connect").disabled = b || !hasSerial;
   $("read").disabled = !c || b;
   $("write").disabled = !c || b || !state.settings || errorCount() > 0;
