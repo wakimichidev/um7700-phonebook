@@ -87,9 +87,11 @@ def test_csv_and_raw_roundtrip(tmp_path):
     phonebook.write_raw([d.to_line()[:-2] for d in lines], raw)
     book = phonebook.decode(phonebook.read_raw(raw))
     out = tmp_path / "x.csv"
-    phonebook.write_csv(book, out)
-    rows = list(csv.DictReader(open(out, encoding="utf-8-sig")))
-    assert rows[1]["memory_no"] == "002" and rows[1]["number3"] == "1P2"
+    phonebook.write_csv(book.entries, out)
+    assert out.read_bytes().startswith(phonebook.CSV_HEADER.encode("cp932") + b"\r\n")
+    back = phonebook.read_csv(out)
+    assert back[1].memory_no == 2 and back[1].numbers[-1] == "1P2"
+    assert back == book.entries
 
 
 # --- the read session against a fake handset ----------------------------------------
@@ -195,13 +197,13 @@ def test_write_official_tool_csv(tmp_path):
     src = tmp_path / "oki.csv"
     src.write_bytes(OKI_CSV.encode("cp932"))
     entries = phonebook.read_csv(src)
-    raw = phonebook.oki_csv_bytes(entries)
+    raw = phonebook.csv_bytes(entries)
     # the manual's layout: Shift_JIS, CRLF, FLAG=1, unpadded memory No. and a trailing comma
     assert raw == ("FLAG,メモリ No,名前,カナ,グループ No,電話番号 1,電話番号 2,電話番号 3,\r\n"
                    "1,0,ダミー太郎,ﾀﾞﾐｰ ﾀﾛｳ,1,10001,,,\r\n"
                    "1,2,試験,ｼｹﾝ,3,0120*#,1P2,,\r\n").encode("cp932")
     out = tmp_path / "back.csv"
-    phonebook.write_entries_csv(entries, out, "oki")
+    phonebook.write_csv(entries, out)
     assert phonebook.read_csv(out) == entries
 
 
@@ -209,21 +211,18 @@ def test_write_official_tool_csv(tmp_path):
 def test_write_official_tool_csv_refuses_comma(name):
     e = phonebook.Entry(0, name, "ﾔﾏﾀﾞ", "1", ["100"])
     with pytest.raises(ValueError, match="official tool"):
-        phonebook.oki_csv_bytes([e])
+        phonebook.csv_bytes([e])
 
 
-def test_cli_convert_both_ways(tmp_path, capsys):
+def test_cli_decode_writes_official_csv(tmp_path):
     from um7700pb.__main__ import main
-    src = tmp_path / "oki.csv"
-    src.write_bytes(OKI_CSV.encode("cp932"))
-    tool = tmp_path / "tool.csv"
-    assert main(["convert", str(src), "--out", str(tool), "--format", "tool"]) == 0
-    assert tool.read_bytes().startswith("\ufeffmemory_no,".encode("utf-8"))
-    back = tmp_path / "back.csv"
-    assert main(["convert", str(tool), "--out", str(back), "--format", "oki"]) == 0
-    assert phonebook.read_csv(back) == phonebook.read_csv(src)
+    raw = tmp_path / "x.um7700.txt"
+    phonebook.write_raw([d.to_line()[:-2] for d in _book_lines()], raw)
+    out = tmp_path / "x.csv"
+    assert main(["decode", str(raw), "--out", str(out)]) == 0
+    assert out.read_bytes().startswith(phonebook.CSV_HEADER.encode("cp932"))
     with pytest.raises(SystemExit):
-        main(["convert", str(tool), "--out", str(back), "--format", "oki"])  # exists, no --force
+        main(["decode", str(raw), "--out", str(out)])  # exists, no --force
 
 
 class FakeReceiver:

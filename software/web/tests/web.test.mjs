@@ -76,34 +76,34 @@ test("official tool's CSV (Shift_JIS and UTF-8)", () => {
   assert.deepEqual(B.fromCsv(B.decodeCsvBytes(new TextEncoder().encode(csv))), want);
 });
 
-test("official tool's CSV: writing", () => {
+test("CSV writing (the official tool's format)", () => {
   const entries = [
     { memoryNo: 0, name: "ダミー太郎", reading: "ﾀﾞﾐｰ ﾀﾛｳ", group: "1", numbers: ["10001"] },
     { memoryNo: 2, name: "試験", reading: "ｼｹﾝ", group: "3", numbers: ["0120*#", "1P2"] },
   ];
-  const bytes = B.toOkiCsvBytes(entries);
+  const bytes = B.toCsv(entries);
   const want = ["FLAG,メモリ No,名前,カナ,グループ No,電話番号 1,電話番号 2,電話番号 3,",
     "1,0,ダミー太郎,ﾀﾞﾐｰ ﾀﾛｳ,1,10001,,,", "1,2,試験,ｼｹﾝ,3,0120*#,1P2,,"];
   assert.deepEqual(bytes, Uint8Array.from(want.flatMap((l) => [...encodeSjis(l), 0x0d, 0x0a])));
   assert.deepEqual(B.fromCsv(B.decodeCsvBytes(bytes)), entries);
-  assert.throws(() => B.toOkiCsvBytes([{ ...entries[0], name: "山田,花子" }]), /カンマ/);
-  // the same bytes as phonebook.oki_csv_bytes()
+  assert.throws(() => B.toCsv([{ ...entries[0], name: "山田,花子" }]), /カンマ/);
+  // the same bytes as phonebook.csv_bytes()
   const py = execFileSync(process.env.PYTHON ?? "python3", ["-c", `
 import sys
 sys.path.insert(0, ${JSON.stringify(join(here, "../.."))})
 from um7700pb import phonebook
 es = [phonebook.Entry(0, "ダミー太郎", "ﾀﾞﾐｰ ﾀﾛｳ", "1", ["10001"]), phonebook.Entry(2, "試験", "ｼｹﾝ", "3", ["0120*#", "1P2"])]
-sys.stdout.buffer.write(phonebook.oki_csv_bytes(es))
+sys.stdout.buffer.write(phonebook.csv_bytes(es))
 `]);
   assert.deepEqual(new Uint8Array(py), bytes);
 });
 
 test("CSV round trip", () => {
-  assert.deepEqual(B.fromCsv(B.toCsv(ENTRIES)), ENTRIES);
+  assert.deepEqual(B.fromCsv(B.decodeCsvBytes(B.toCsv(ENTRIES))), ENTRIES);
 });
 
 test("same bytes as the Python implementation", () => {
-  const csv = B.toCsv(ENTRIES);
+  const csv = B.decodeCsvBytes(B.toCsv(ENTRIES));
   const settingsRaw = B.blocksToRaw(SETTINGS);
   const py = execFileSync(process.env.PYTHON ?? "python3", ["-c", `
 import sys, pathlib, tempfile

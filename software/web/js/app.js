@@ -23,7 +23,6 @@ function refreshButtons() {
   $("read").disabled = !c || b;
   $("write").disabled = !c || b || !state.settings || errorCount() > 0;
   $("save-csv").disabled = b || !state.entries.length;
-  $("save-oki-csv").disabled = b || !state.entries.length;
   $("save-raw").disabled = b || !state.rawLines;
   $("add").disabled = b;
   $("settings-state").textContent = state.settings
@@ -179,10 +178,9 @@ function download(name, text, type) {
 }
 const stamp = () => new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 
-$("save-csv").onclick = () => download(`um7700-phonebook-${stamp()}.csv`, B.toCsv(state.entries), "text/csv");
-$("save-oki-csv").onclick = () => {
-  try { download(`um7700-phonebook-oki-${stamp()}.csv`, B.toOkiCsvBytes(state.entries), "text/csv"); }
-  catch (e) { status(`公式ツールの形式で保存できなかった: ${e.message}`, "ng"); }
+$("save-csv").onclick = () => {
+  try { download(`um7700-phonebook-${stamp()}.csv`, B.toCsv(state.entries), "text/csv"); }
+  catch (e) { status(`CSV を保存できなかった: ${e.message}`, "ng"); }
 };
 $("save-raw").onclick = () => download(`um7700-backup-${stamp()}.um7700.txt`, B.rawText(state.rawLines), "text/plain");
 

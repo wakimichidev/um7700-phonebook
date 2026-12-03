@@ -30,14 +30,13 @@ NONE16 = 0xFFFF
 _DIGIT_DECODE = {**{i: str(i) for i in range(1, 10)}, 0xA: "0", 0xB: "*", 0xC: "#", 0xD: "P"}
 _DIGIT_ENCODE = {v: k for k, v in _DIGIT_DECODE.items()}
 
-CSV_FIELDS = ["memory_no", "name", "reading", "group", "number1", "number2", "number3"]
-# Columns of the CSV that the official Windows tool (UM7700 電話帳編集ツール) reads and writes.
-# Documented in its manual: rows other than FLAG=1 are ignored, and the header ends with a comma.
+# The CSV is the format of the official Windows tool (UM7700 電話帳編集ツール), as its manual
+# (Ver1.1, p.29) documents it: rows other than FLAG=1 are ignored and every line ends with a comma.
+# The tool is a Windows program, so files are written as Shift_JIS with CRLF (not tested with the tool).
+CSV_HEADER = "FLAG,メモリ No,名前,カナ,グループ No,電話番号 1,電話番号 2,電話番号 3,"
 OKI_CSV_FIELDS = ["FLAG", "メモリNo", "名前", "カナ", "グループNo", "電話番号1", "電話番号2", "電話番号3"]
-# The header line as the manual prints it (Ver1.1, p.29), with the trailing comma. The official
-# tool is a Windows program, so its files are taken to be Shift_JIS with CRLF (not tested with the tool).
-OKI_CSV_HEADER = "FLAG,メモリ No,名前,カナ,グループ No,電話番号 1,電話番号 2,電話番号 3,"
-CSV_FORMATS = ("tool", "oki")
+# internal keys; read_csv() also accepts a CSV whose header names these columns
+CSV_FIELDS = ["memory_no", "name", "reading", "group", "number1", "number2", "number3"]
 
 
 def decode_number(raw: bytes) -> str:
@@ -138,31 +137,13 @@ def decode(data: list[DataLine]) -> Phonebook:
     return Phonebook(entries=entries, raw_blocks=blocks)
 
 
-def write_csv(book: Phonebook, path: Path, bom: bool = True) -> None:
-    """Write entries as CSV (UTF-8, with BOM by default so that Excel opens it correctly)."""
-    with open(path, "w", encoding="utf-8-sig" if bom else "utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
-        w.writeheader()
-        for e in book.entries:
-            nums = (e.numbers + ["", "", ""])[:3]
-            w.writerow({
-                "memory_no": f"{e.memory_no:03d}",
-                "name": e.name,
-                "reading": e.reading,
-                "group": e.group,
-                "number1": nums[0],
-                "number2": nums[1],
-                "number3": nums[2],
-            })
-
-
-def oki_csv_bytes(entries: list[Entry]) -> bytes:
-    """The official tool's CSV: Shift_JIS, CRLF, FLAG=1 on every row and a comma at the end of each line.
+def csv_bytes(entries: list[Entry]) -> bytes:
+    """CSV in the official tool's format: Shift_JIS, CRLF, FLAG=1 on every row and a comma at the end of each line.
 
     The manual says a half-width comma in a name or kana makes the tool drop that data when it
     reads the file, and the format has no quoting, so such values are refused here.
     """
-    lines = [OKI_CSV_HEADER]
+    lines = [CSV_HEADER]
     for e in entries:
         for label, value in (("name", e.name), ("reading", e.reading)):
             if any(c in value for c in ',"\r\n'):
@@ -173,14 +154,9 @@ def oki_csv_bytes(entries: list[Entry]) -> bytes:
     return ("\r\n".join(lines) + "\r\n").encode("cp932")
 
 
-def write_entries_csv(entries: list[Entry], path: Path, fmt: str = "tool", bom: bool = True) -> None:
-    """Write entries in this tool's CSV format ("tool") or in the official tool's ("oki")."""
-    if fmt == "oki":
-        Path(path).write_bytes(oki_csv_bytes(entries))
-    elif fmt == "tool":
-        write_csv(Phonebook(entries=entries, raw_blocks={}), path, bom=bom)
-    else:
-        raise ValueError(f"unknown CSV format {fmt!r} (use one of {CSV_FORMATS})")
+def write_csv(entries: list[Entry], path: Path) -> None:
+    """Write entries as CSV in the official tool's format (see csv_bytes)."""
+    Path(path).write_bytes(csv_bytes(entries))
 
 
 def write_raw(lines: list[bytes], path: Path) -> None:
@@ -238,7 +214,7 @@ def _normalize_header(cell: str) -> str:
 
 
 def read_csv(path: Path) -> list[Entry]:
-    """Read and validate a CSV: the format of write_csv(), or the official tool's format."""
+    """Read and validate a CSV in the official tool's format (UTF-8 or Shift_JIS)."""
     rows = list(csv.reader(io.StringIO(_read_csv_text(path), newline="")))
     rows = [r for r in rows if any(c.strip() for c in r)]
     if not rows:

@@ -8,8 +8,8 @@ export const LIMITS = { name: 12, reading: 12, digits: 24, numbers: 3 };
 export const CSV_FIELDS = ["memory_no", "name", "reading", "group", "number1", "number2", "number3"];
 // The official Windows tool's CSV (from its manual): rows other than FLAG=1 are ignored.
 export const OKI_CSV_FIELDS = ["FLAG", "メモリNo", "名前", "カナ", "グループNo", "電話番号1", "電話番号2", "電話番号3"];
-// The header line as the manual prints it (Ver1.1, p.29). Same as OKI_CSV_HEADER in phonebook.py.
-export const OKI_CSV_HEADER = "FLAG,メモリ No,名前,カナ,グループ No,電話番号 1,電話番号 2,電話番号 3,";
+// The header line as the manual prints it (Ver1.1, p.29). Same as CSV_HEADER in phonebook.py.
+export const CSV_HEADER = "FLAG,メモリ No,名前,カナ,グループ No,電話番号 1,電話番号 2,電話番号 3,";
 
 const DIGIT_DECODE = { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9", 10: "0", 11: "*", 12: "#", 13: "P" };
 const DIGIT_ENCODE = Object.fromEntries(Object.entries(DIGIT_DECODE).map(([k, v]) => [v, Number(k)]));
@@ -155,23 +155,13 @@ export function parseRaw(text) {
   return text.split(/\r?\n/).filter((l) => l.startsWith("DT")).map(parseDataLine);
 }
 
-function csvCell(v) { return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }
-export function toCsv(entries) {
-  const rows = [CSV_FIELDS.join(",")];
-  for (const e of entries) {
-    const n = [...e.numbers, "", "", ""].slice(0, 3);
-    rows.push([pad3(e.memoryNo), e.name, e.reading, e.group, ...n].map(csvCell).join(","));
-  }
-  return "﻿" + rows.join("\r\n") + "\r\n";
-}
-
-// The official tool's CSV as Shift_JIS bytes: CRLF, FLAG=1, unpadded memory No., trailing comma.
+// CSV in the official tool's format, as Shift_JIS bytes: CRLF, FLAG=1, unpadded memory No., trailing comma.
 // The format has no quoting, so names with a comma, quote or line break are refused.
-export function toOkiCsvBytes(entries) {
-  const lines = [OKI_CSV_HEADER];
+export function toCsv(entries) {
+  const lines = [CSV_HEADER];
   for (const e of entries) {
     for (const [label, v] of [["名前", e.name], ["カナ", e.reading]]) {
-      if (/[",\r\n]/.test(v)) throw new Error(`メモリ No ${pad3(e.memoryNo)} の${label}「${v}」に半角のカンマ・引用符・改行がある（公式ツールの CSV では扱えない）`);
+      if (/[",\r\n]/.test(v)) throw new Error(`メモリ No ${pad3(e.memoryNo)} の${label}「${v}」に半角のカンマ・引用符・改行がある（CSV では扱えない）`);
     }
     const n = [...e.numbers, "", "", ""].slice(0, 3);
     lines.push(["1", String(e.memoryNo), e.name, e.reading, e.group, ...n].join(",") + ",");
@@ -229,7 +219,7 @@ export function fromCsv(text) {
   return rows.map((r, i) => {
     const get = (f) => (r[col[f]] ?? "").trim();
     const memoryNo = Number(get("memory_no"));
-    if (!/^\d+$/.test(get("memory_no"))) throw new Error(`CSV の ${i + 2} 行目: memory_no が数字でない`);
+    if (!/^\d+$/.test(get("memory_no"))) throw new Error(`CSV の ${i + 2} 行目: メモリ No が数字でない`);
     return {
       memoryNo,
       name: r[col.name] ?? "",

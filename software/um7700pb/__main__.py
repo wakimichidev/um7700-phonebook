@@ -40,7 +40,7 @@ def cmd_read(a: argparse.Namespace) -> int:
             return 1
     phonebook.write_raw(res.lines, raw_path)
     book = phonebook.decode(res.data)
-    phonebook.write_entries_csv(book.entries, out, a.format, bom=not a.no_bom)
+    phonebook.write_csv(book.entries, out)
     print(f"{len(book.entries)} entries -> {out} (raw lines -> {raw_path})")
     return 0
 
@@ -50,18 +50,8 @@ def cmd_decode(a: argparse.Namespace) -> int:
     if out.exists() and not a.force:
         sys.exit(f"{out} already exists (use --force to overwrite)")
     book = phonebook.decode(phonebook.read_raw(Path(a.raw)))
-    phonebook.write_entries_csv(book.entries, out, a.format, bom=not a.no_bom)
+    phonebook.write_csv(book.entries, out)
     print(f"{len(book.entries)} entries -> {out}")
-    return 0
-
-
-def cmd_convert(a: argparse.Namespace) -> int:
-    out = Path(a.out)
-    if out.exists() and not a.force:
-        sys.exit(f"{out} already exists (use --force to overwrite)")
-    entries = phonebook.read_csv(Path(a.csv))
-    phonebook.write_entries_csv(entries, out, a.format, bom=not a.no_bom)
-    print(f"{len(entries)} entries -> {out} ({a.format} format)")
     return 0
 
 
@@ -108,27 +98,14 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", default=f"phonebook-{stamp}.csv")
     r.add_argument("--raw", help="where to save the raw lines (default: <out>.um7700.txt)")
     r.add_argument("--timeout", type=float, default=120.0)
-    r.add_argument("--no-bom", action="store_true", help="write CSV without the UTF-8 BOM")
-    r.add_argument("--format", choices=phonebook.CSV_FORMATS, default="tool",
-                   help="tool: this tool's CSV (UTF-8); oki: the official tool's CSV (Shift_JIS)")
     r.add_argument("--force", action="store_true")
     r.set_defaults(func=cmd_read)
 
     d = sub.add_parser("decode", help="convert a saved raw file to CSV")
     d.add_argument("raw")
     d.add_argument("--out", required=True)
-    d.add_argument("--no-bom", action="store_true")
-    d.add_argument("--format", choices=phonebook.CSV_FORMATS, default="tool")
     d.add_argument("--force", action="store_true")
     d.set_defaults(func=cmd_decode)
-
-    c = sub.add_parser("convert", help="convert a CSV between this tool's format and the official tool's")
-    c.add_argument("csv", help="either format (read_csv detects it)")
-    c.add_argument("--out", required=True)
-    c.add_argument("--format", choices=phonebook.CSV_FORMATS, required=True, help="format of --out")
-    c.add_argument("--no-bom", action="store_true")
-    c.add_argument("--force", action="store_true")
-    c.set_defaults(func=cmd_convert)
 
     w = sub.add_parser("write", help="write a CSV to the handset (overwrites its phonebook)")
     w.add_argument("--port")
@@ -147,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     wr.set_defaults(func=cmd_write_raw)
 
     a = p.parse_args(argv)
-    if getattr(a, "port", None) is None and not getattr(a, "dry_run", None) and a.cmd not in ("decode", "convert"):
+    if getattr(a, "port", None) is None and not getattr(a, "dry_run", None) and a.cmd != "decode":
         p.error("--port is required")
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.WARNING,
                         format="%(asctime)s %(levelname)s %(message)s")
