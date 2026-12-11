@@ -91,6 +91,34 @@ export function decode(blocks) {
 
 export const pad3 = (n) => String(n).padStart(3, "0");
 
+// full-width katakana (and marks) -> half-width; voiced kana are split by NFD first (ガ -> カ + ゛)
+const HALF_KANA = new Map(Object.entries({
+  ァ: "ｧ", ア: "ｱ", ィ: "ｨ", イ: "ｲ", ゥ: "ｩ", ウ: "ｳ", ェ: "ｪ", エ: "ｴ", ォ: "ｫ", オ: "ｵ",
+  カ: "ｶ", キ: "ｷ", ク: "ｸ", ケ: "ｹ", コ: "ｺ", サ: "ｻ", シ: "ｼ", ス: "ｽ", セ: "ｾ", ソ: "ｿ",
+  タ: "ﾀ", チ: "ﾁ", ッ: "ｯ", ツ: "ﾂ", テ: "ﾃ", ト: "ﾄ", ナ: "ﾅ", ニ: "ﾆ", ヌ: "ﾇ", ネ: "ﾈ", ノ: "ﾉ",
+  ハ: "ﾊ", ヒ: "ﾋ", フ: "ﾌ", ヘ: "ﾍ", ホ: "ﾎ", マ: "ﾏ", ミ: "ﾐ", ム: "ﾑ", メ: "ﾒ", モ: "ﾓ",
+  ャ: "ｬ", ヤ: "ﾔ", ュ: "ｭ", ユ: "ﾕ", ョ: "ｮ", ヨ: "ﾖ", ラ: "ﾗ", リ: "ﾘ", ル: "ﾙ", レ: "ﾚ", ロ: "ﾛ",
+  ワ: "ﾜ", ヲ: "ｦ", ン: "ﾝ", ー: "ｰ", "゙": "ﾞ", "゚": "ﾟ", ゛: "ﾞ", ゜: "ﾟ",
+  "「": "｢", "」": "｣", "、": "､", "。": "｡", "・": "･", "　": " ",
+}));
+
+/**
+ * Turn what people type into the half-width form the handset stores in the reading field:
+ * hiragana and full-width katakana -> half-width katakana (ガ -> ｶﾞ), full-width ASCII -> ASCII.
+ * Characters with no half-width form (ヮ, ヰ, kanji…) are left as they are, so validation still flags them.
+ */
+export function toHalfWidthKana(text) {
+  let out = "";
+  for (let ch of text) {
+    const c = ch.codePointAt(0);
+    if (c >= 0x3041 && c <= 0x3096) ch = String.fromCodePoint(c + 0x60); // hiragana -> katakana
+    else if (c >= 0xff01 && c <= 0xff5e) { out += String.fromCodePoint(c - 0xfee0); continue; }
+    const parts = ch >= "゠" && ch <= "ヿ" ? ch.normalize("NFD") : ch;
+    for (const p of parts) out += HALF_KANA.get(p) ?? p;
+  }
+  return out;
+}
+
 /** Problems with one entry, as a list of messages (empty when the entry can be written). */
 export function validateEntry(e) {
   const errs = [];

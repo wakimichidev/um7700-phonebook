@@ -1,13 +1,18 @@
 // UI for reading and writing a UM7700 phonebook in the browser.
-// Nothing leaves this page: no network requests, no browser storage.
+// Nothing leaves this page except the lines to the handset: no other network requests, no browser storage.
 import { readSession, writeSession } from "./protocol.js";
 import { SerialLink } from "./serial.js";
-import * as B from "./phonebook.js?v=20261203h";
+import * as B from "./phonebook.js?v=20261211a";
 
 const $ = (id) => document.getElementById(id);
-const state = { link: null, entries: [], settings: null, rawLines: null, busy: false };
+const state = { link: null, entries: [], settings: null, rawLines: null, busy: false, sortDesc: false };
+// rows added with "行を追加" stay at the top of the table until their No. is edited
+const pinned = new Set();
+// A link that needs no user gesture (e.g. over a WebSocket; Web Serial needs one) connects by itself:
+// no connect button, and it reconnects after a drop.
+const autoConnect = SerialLink.autoConnect === true;
 // browsers without Web Serial (Safari, Firefox, phones): the connect button stays off and a notice is shown
-const hasSerial = "serial" in navigator && window.isSecureContext;
+const hasSerial = autoConnect ? "WebSocket" in window : "serial" in navigator && window.isSecureContext;
 
 // --- log and status ---------------------------------------------------------------------
 function log(msg) {
@@ -22,6 +27,7 @@ function refreshButtons() {
   const c = !!state.link, b = state.busy;
   $("connect").textContent = c ? "切断" : "接続";
   $("connect").disabled = b || !hasSerial;
+  $("connect").hidden = autoConnect;
   $("read").disabled = !c || b;
   $("write").disabled = !c || b || errorCount() > 0;
   $("save-csv").disabled = b || !state.entries.length;
@@ -44,7 +50,8 @@ function errorCount() {
 function render() {
   const tbody = $("table").tBodies[0];
   tbody.replaceChildren();
-  state.entries.sort((a, b) => a.memoryNo - b.memoryNo);
+  const dir = state.sortDesc ? -1 : 1;
+  state.entries.sort((a, b) => (pinned.has(b) - pinned.has(a)) || dir * (a.memoryNo - b.memoryNo));
   const dup = new Set(), seen = new Set();
   for (const e of state.entries) { if (seen.has(e.memoryNo)) dup.add(e.memoryNo); seen.add(e.memoryNo); }
   for (const e of state.entries) tbody.appendChild(rowFor(e, dup));
@@ -67,9 +74,10 @@ function rowFor(e, dup) {
     tr.appendChild(td);
     return input;
   };
-  cell("no", B.pad3(e.memoryNo), (v) => { e.memoryNo = /^\d+$/.test(v) ? Number(v) : -1; }, { inputMode: "numeric" });
+  cell("no", B.pad3(e.memoryNo), (v) => { e.memoryNo = /^\d+$/.test(v) ? Number(v) : -1; pinned.delete(e); }, { inputMode: "numeric" });
   cell("", e.name, (v) => { e.name = v; });
-  cell("", e.reading, (v) => { e.reading = v; });
+  // typed full-width kana or hiragana become the half-width kana the handset stores
+  cell("", e.reading, (v) => { e.reading = B.toHalfWidthKana(v); });
   cell("grp", e.group, (v) => { e.group = v.trim(); }, { maxLength: 1 });
   for (let k = 0; k < 3; k++) {
     cell("", e.numbers[k] ?? "", (v) => {
@@ -80,7 +88,7 @@ function rowFor(e, dup) {
   }
   const td = document.createElement("td");
   const del = Object.assign(document.createElement("button"), { textContent: "削除", type: "button" });
-  del.onclick = () => { state.entries.splice(state.entries.indexOf(e), 1); render(); };
+  del.onclick = () => { state.entries.splice(state.entries.indexOf(e), 1); pinned.delete(e); render(); };
   td.appendChild(del);
   tr.appendChild(td);
   if (errs.length) {
@@ -93,13 +101,18 @@ function rowFor(e, dup) {
   return tr;
 }
 
+$("sort").onchange = () => { state.sortDesc = $("sort").value === "desc"; render(); };
+
 $("add").onclick = () => {
   const used = new Set(state.entries.map((e) => e.memoryNo));
   let no = 0;
   while (used.has(no) && no < B.MAX_ENTRIES) no++;
   if (no >= B.MAX_ENTRIES) { status("300 件すべて使われているため、これ以上は追加できません", "ng"); return; }
-  state.entries.push({ memoryNo: no, name: "", reading: "", group: "0", numbers: [] });
+  const e = { memoryNo: no, name: "", reading: "", group: "0", numbers: [] };
+  state.entries.push(e);
+  pinned.add(e);
   render();
+  $("table").tBodies[0].rows[0]?.querySelectorAll("input")[1]?.focus();  // the name field of the new row
 };
 
 $("clear-all").onclick = () => {
@@ -122,15 +135,50 @@ $("connect").onclick = async () => {
     return;
   }
   try {
-    state.link = await SerialLink.open({ onLine: (l) => log(`受信 ${short(l)}`), onSend: (l) => log(`送信 ${short(l)}`) });
-    const info = state.link.port.getInfo();
-    $("port-state").textContent = `接続中（VID ${info.usbVendorId?.toString(16) ?? "?"}・PID ${info.usbProductId?.toString(16) ?? "?"}）`;
-    log("接続した");
+    await connect();
   } catch (e) {
     status(`接続できませんでした: ${e.message}`, "ng");
   }
   refreshButtons();
 };
+
+async function connect() {
+  state.link = await SerialLink.open({
+    onLine: (l) => log(`受信 ${short(l)}`),
+    onSend: (l) => log(`送信 ${short(l)}`),
+    onClose: () => {  // only links that can drop by themselves call this (not Web Serial)
+      state.link = null;
+      log("接続が切れた");
+      $("port-state").textContent = "接続が切れました。つなぎ直しています…";
+      refreshButtons();
+      scheduleReconnect();
+    },
+  });
+  $("port-state").textContent = state.link.label;
+  log("接続した");
+}
+
+// --- automatic connection (links with autoConnect only) --------------------------------------
+let reconnectTimer = null;
+function scheduleReconnect(delayMs = 3000) {
+  if (!autoConnect || reconnectTimer) return;
+  reconnectTimer = setTimeout(async () => {
+    reconnectTimer = null;
+    if (state.link) return;
+    try { await connect(); } catch (e) { $("port-state").textContent = e.message; scheduleReconnect(); }
+    refreshButtons();
+  }, delayMs);
+}
+if (autoConnect) {
+  $("port-state").textContent = SerialLink.connectingLabel ?? "つないでいます…";
+  scheduleReconnect(0);
+  // a phone suspends the page in the background; try again as soon as it comes back
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !state.link) {
+      clearTimeout(reconnectTimer); reconnectTimer = null; scheduleReconnect(0);
+    }
+  });
+}
 
 async function busy(fn) {
   state.busy = true; refreshButtons();

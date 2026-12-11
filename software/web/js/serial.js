@@ -21,6 +21,12 @@ export class SerialLink {
     return link;
   }
 
+  /** What the page shows while connected. */
+  get label() {
+    const info = this.port.getInfo();
+    return `接続中（VID ${info.usbVendorId?.toString(16) ?? "?"}・PID ${info.usbProductId?.toString(16) ?? "?"}）`;
+  }
+
   async readLoop() {
     const dec = new TextDecoder("latin1");
     while (!this.closed && this.port.readable) {

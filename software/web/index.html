@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UM7700 電話帳</title>
-<link rel="stylesheet" href="style.css?v=20261203h">
+<link rel="stylesheet" href="style.css?v=20261211a">
 </head>
 <body>
 <header>
@@ -43,6 +43,7 @@
       <strong id="count">0 件</strong>
       <button id="add">行を追加</button>
       <button id="clear-all" disabled>すべて削除</button>
+      <label>並び順 <select id="sort"><option value="asc">No. の小さい順</option><option value="desc">No. の大きい順</option></select></label>
       <span id="errors" class="ng"></span>
     </div>
     <div class="table-wrap">
@@ -76,6 +77,6 @@
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=20261203h"></script>
+<script type="module" src="js/app.js?v=20261211a"></script>
 </body>
 </html>

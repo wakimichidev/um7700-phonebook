@@ -209,3 +209,12 @@ test("write session aborts with SP0205 on a wrong reply", async () => {
   await assert.rejects(P.writeSession(link, B.encode(ENTRIES, SETTINGS)), P.ProtocolError);
   assert.equal(link.sent.at(-1), "SP0205");
 });
+
+test("reading: full-width kana and hiragana become half-width kana", () => {
+  assert.equal(B.toHalfWidthKana("ダミータロウ"), "ﾀﾞﾐｰﾀﾛｳ");
+  assert.equal(B.toHalfWidthKana("がぎぐげごぱ"), "ｶﾞｷﾞｸﾞｹﾞｺﾞﾊﾟ");
+  assert.equal(B.toHalfWidthKana("ヴァ　ＡＢ１"), "ｳﾞｧ AB1");
+  assert.equal(B.toHalfWidthKana("ｼｹﾝ"), "ｼｹﾝ");            // already half-width: unchanged
+  assert.equal(B.toHalfWidthKana("ヮ漢"), "ヮ漢");           // no half-width form: left for validation
+  assert.ok(B.validateEntry({ memoryNo: 1, name: "x", reading: B.toHalfWidthKana("ばっちり"), group: "0", numbers: ["1"] }).length === 0);
+});
